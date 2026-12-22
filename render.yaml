@@ -1,34 +1,95 @@
-
+# Render Blueprint for YOUPI PG V2 — Payment Core API (Docker + Persistent Disk)
+# Uses the existing multi-stage Dockerfile and runs only apps/payment-api on PORT 6100.
+# Note: Persistent Disk requires a paid plan (starter or above).
 services:
   - type: web
-    name: youpi-pg-demo
-    runtime: node
-    plan: free
-    buildCommand: npm ci
-    startCommand: node scripts/start-render-demo.js
+    name: youpi-pg-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: node apps/payment-api/src/index.js
+    region: singapore
+    plan: starter
     healthCheckPath: /health
 
-    envVars:
-      - key: NODE_VERSION
-        value: 24.22.1
+    disk:
+      name: youpi-data
+      mountPath: /app/data
+      sizeGB: 1
 
+    envVars:
+      # --- Runtime & Network ---
       - key: NODE_ENV
         value: production
 
       - key: YOUPI_BIND_HOST
         value: 0.0.0.0
 
+      - key: PORT
+        value: "6100"
+
+      - key: PAYMENT_API_PORT
+        value: "6100"
+
+      # --- Persistent SQLite (stored on /app/data disk) ---
       - key: USE_SQLITE_FALLBACK
         value: "true"
 
-      - key: ENCRYPTION_MASTER_KEY
-        generateValue: true
+      - key: SQLITE_DB_PATH
+        value: /app/data/youpi_pg.sqlite
 
-      - key: JWT_SECRET
-        generateValue: true
-
+      # --- Production Safety Flags ---
       - key: YOUPI_ALLOW_DEV_TOOLS
         value: "false"
 
       - key: YOUPI_EXPOSE_DEV_OTP
         value: "false"
+
+      # --- Public URLs & CORS (enter during Render Blueprint setup) ---
+      - key: CHECKOUT_PUBLIC_URL
+        sync: false
+
+      - key: COIN_STORE_WEBHOOK_URL
+        sync: false
+
+      - key: YOUPI_ALLOWED_ORIGINS
+        sync: false
+
+      - key: YOUPI_ALLOWED_RETURN_ORIGINS
+        sync: false
+
+      # --- Required Secrets ---
+      # Must be a 64-character hex string (32 bytes), NOT base64.
+      # Generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+      - key: ENCRYPTION_MASTER_KEY
+        sync: false
+
+      # Must match COIN_STORE_WEBHOOK_SECRET on your storefront (e.g. Vercel).
+      - key: COIN_STORE_WEBHOOK_SECRET
+        sync: false
+
+      - key: ADMIN_API_TOKEN
+        generateValue: true
+
+      - key: OBSERVER_API_TOKEN
+        generateValue: true
+
+      - key: INTERNAL_SERVICE_TOKEN
+        generateValue: true
+
+      - key: DEVICE_CREDENTIAL_KEY
+        generateValue: true
+
+      - key: BLIND_INDEX_KEY
+        generateValue: true
+
+      - key: ANDROID_ENROLLMENT_SECRET
+        generateValue: true
+
+      # --- Optional Gmail OAuth2 Observer Credentials ---
+      # - key: GMAIL_CLIENT_ID
+      #   sync: false
+      # - key: GMAIL_CLIENT_SECRET
+      #   sync: false
+      # - key: GMAIL_REDIRECT_URI
+      #   sync: false
